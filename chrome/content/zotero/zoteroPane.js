@@ -249,6 +249,7 @@ var ZoteroPane = new function () {
 	var _initialReaderTabState = null;
 	var _initialNoteTabState = null;
 	var _initialMovedTab = null;
+	var _isFirstWindow = false;
 	// Settings this window keeps for itself (see getWindowSetting())
 	var _windowSettings = normalizeWindowSettings();
 	// Observers of the prefs behind this window's settings, by pref name
@@ -646,6 +647,7 @@ var ZoteroPane = new function () {
 		if (Zotero.getZoteroPanes().some(pane => pane !== ZoteroPane)) {
 			return;
 		}
+		_isFirstWindow = true;
 		let states = Zotero.Session.getPendingPaneStates();
 		_sessionPaneState = states[0] || null;
 		_otherSessionPaneStates = states.slice(1);
@@ -735,7 +737,8 @@ var ZoteroPane = new function () {
 	
 	
 	/**
-	 * Open the library tab a window without a saved session state starts with
+	 * Open the library tab a window without a saved session state starts with, pinned if no
+	 * other main window was open when this one opened
 	 */
 	function openInitialLibraryTab() {
 		let state = _initialLibraryTabState;
@@ -747,7 +750,8 @@ var ZoteroPane = new function () {
 		Zotero_Tabs.addLibraryTab({
 			id: 'zotero-pane',
 			state,
-			selectOptions: { focusElementID }
+			selectOptions: { focusElementID },
+			pinned: _isFirstWindow
 		});
 		for (let data of _initialOtherLibraryTabs) {
 			Zotero_Tabs.addLibraryTab({ ...data, select: false });
@@ -7258,7 +7262,8 @@ var ZoteroPane = new function () {
 		if (!(name in _windowSettings.prefs)) {
 			_windowSettings.prefs[name] = Zotero.Prefs.get(name);
 		}
-		return structuredClone(_windowSettings.prefs[name]);
+		let value = _windowSettings.prefs[name];
+		return value === null ? undefined : structuredClone(value);
 	};
 	
 	/**
@@ -7270,7 +7275,9 @@ var ZoteroPane = new function () {
 	 */
 	this.setWindowSetting = function (name, value) {
 		observeWindowSettingPref(name);
-		_windowSettings.prefs[name] = structuredClone(value);
+		// A cleared setting is stored as null, since undefined doesn't survive the JSON of a
+		// saved window state
+		_windowSettings.prefs[name] = value === undefined ? null : structuredClone(value);
 		// Pref observers run synchronously within the write, so other windows see the flag and
 		// keep their own values
 		Zotero.Prefs.settingForWindow = true;
@@ -7332,7 +7339,7 @@ var ZoteroPane = new function () {
 			if (Zotero.Prefs.settingForWindow) {
 				return;
 			}
-			_windowSettings.prefs[name] = Zotero.Prefs.get(name);
+			_windowSettings.prefs[name] = Zotero.Prefs.get(name) ?? null;
 			dispatchWindowSettingChange(name);
 		}));
 	}
@@ -7456,12 +7463,18 @@ var ZoteroPane = new function () {
 	this.updateLayoutConstraints = function () {
 		var paneStack = document.getElementById("zotero-pane-stack");
 		if (paneStack.hidden) return;
-		// A window without a library view is only as wide as the tab bar requires
+		// A window without a library view needs room for the tabs deck and the context pane
 		if (!this.libraryView) {
+			let isContextPaneShown = Zotero.Prefs.get('layout') !== 'stacked'
+				&& !document.getElementById('zotero-context-pane').hasAttribute('collapsed');
+			// Keep in sync with abstracts/variables.scss > $min-width-context-pane + $width-sidenav
+			let contextPaneMinWidth = isContextPaneShown ? 320 + 37 : 0;
 			document.documentElement.style.setProperty('--width-of-fixed-components', '0px');
 			document.documentElement.style.setProperty('--height-of-fixed-components', '0px');
+			document.documentElement.style.setProperty('--width-of-context-pane', `${contextPaneMinWidth}px`);
 			return;
 		}
+		document.documentElement.style.removeProperty('--width-of-context-pane');
 
 		var titlebar = document.getElementById('zotero-title-bar');
 		var trees = this.libraryView.getElement('zotero-trees');
