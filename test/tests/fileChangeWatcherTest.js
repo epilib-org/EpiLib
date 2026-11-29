@@ -485,114 +485,123 @@ describe("Zotero.Sync.Storage.FileChangeWatcher", function () {
 	});
 
 	describe("multi-library file syncs", function () {
-		var apiKey = Zotero.Utilities.randomString(24);
-		var server, httpd, port, baseURL;
-
 		beforeEach(async function () {
-			Zotero.HTTP.mock = sinon.FakeXMLHttpRequest;
-			server = sinon.fakeServer.create();
-			server.autoRespond = true;
-
-			({ httpd, port } = await startHTTPServer());
-			baseURL = `http://localhost:${port}/`;
-
 			await Zotero.Users.setCurrentUserID(1);
 			await Zotero.Users.setCurrentUsername("testuser");
 		});
 
-		afterEach(async function () {
-			Zotero.HTTP.mock = null;
-			await new Promise(resolve => httpd.stop(resolve));
+		afterEach(function () {
 			resetWatcherState();
 		});
 
-		function makeEngine(libraryID) {
-			const { ConcurrentCaller } = ChromeUtils.importESModule(
-				"resource://zotero/concurrentCaller.mjs"
-			);
-			var caller = new ConcurrentCaller(1);
-			caller.setLogger(msg => Zotero.debug(msg));
-
-			var client = new Zotero.Sync.APIClient({
-				baseURL,
-				apiVersion: ZOTERO_CONFIG.API_VERSION,
-				apiKey,
-				caller,
-				background: true
-			});
+		function makeEngine(libraryID, sandbox) {
+			var controller = new Zotero.Sync.Storage.Mode.WebDAV({ libraryID });
+			assert.isTrue(controller.verified);
+			// Keep the real engine and watcher, but leave changed files queued for upload
+			// without contacting a server.
+			for (let method of ['cacheCredentials', 'purgeDeletedStorageFiles', 'purgeOrphanedStorageFiles']) {
+				sandbox.stub(controller, method).resolves();
+			}
+			for (let method of ['downloadFile', 'uploadFile']) {
+				sandbox.stub(controller, method).resolves(new Zotero.Sync.Storage.Result());
+			}
 
 			return new Zotero.Sync.Storage.Engine({
 				libraryID,
-				controller: new Zotero.Sync.Storage.Mode.ZFS({
-					apiClient: client
-				}),
+				controller,
 				background: true,
-				stopOnError: false
+				stopOnError: true
 			});
 		}
 
 		it("should detect an externally modified group file when My Library syncs first", async function () {
-			var group = await createGroup();
-			group.libraryVersion = 5;
-			await group.saveTx();
-			group.storageVersion = 5;
-			await group.saveTx();
-
-			var item = await importFileAttachment('test.png', { libraryID: group.libraryID });
-
-			// Mark as in sync, with the file mtime in the past
-			var path = await item.getFilePathAsync();
-			var mtime = (Math.floor(new Date().getTime() / 1000) * 1000) - 2000;
-			await OS.File.setDates(path, null, mtime);
-			item.attachmentSyncedModificationTime = mtime;
-			item.attachmentSyncedHash = await item.attachmentHash;
-			item.attachmentSyncState = "in_sync";
-			await item.saveTx({ skipAll: true });
-
-			// Modify the file externally
-			await Zotero.File.putContentsAsync(path, Zotero.Utilities.randomString());
-
-			// Simulate a watcher backend that reports the group file change on the first
-			// drain and nothing after that
+			var group = await createGroup({ editable: true, filesEditable: false });
+			var profiles = Zotero.Sync.Storage.Profiles;
+			var userLibraryID = Zotero.Libraries.userLibraryID;
+			var originalProfileID = profiles.getLibraryProfileID(userLibraryID);
+			var profileIDs = [0, 1].map(() => 'watcher-' + Zotero.Utilities.randomString(8));
+			var sandbox = sinon.createSandbox();
 			var savedAvailable = watcher.available;
-			var stub = sinon.stub(watcher, 'getChangedItemKeys');
-			stub.returns(new Set());
-			stub.onFirstCall().returns(new Set([item.key]));
-			watcher.available = true;
-			// Simulate the steady state, with both libraries previously scanned
-			resetWatcherState();
-			markLibrariesScanned(Zotero.Libraries.userLibraryID, group.libraryID);
-
-			var spy = sinon.spy(Zotero.Sync.Storage.Local, 'checkForUpdatedFiles');
 			try {
+				for (let [index, libraryID] of [userLibraryID, group.libraryID].entries()) {
+					let profileID = profileIDs[index];
+					await profiles.setWebDAVProfile(profileID, {
+						scheme: 'https',
+						url: `example.invalid/${profileID}`,
+						username: 'testuser',
+						verified: true
+					});
+					await profiles.setLibraryProfile(libraryID, profileID, { resetSyncState: false });
+					assert.isTrue(Zotero.Sync.Storage.Local.getEnabledForLibrary(libraryID));
+				}
+				group.libraryVersion = 5;
+				await group.saveTx();
+				group.storageVersion = 5;
+				await group.saveTx();
+
+				var item = await importFileAttachment('test.png', { libraryID: group.libraryID });
+
+				// Mark as in sync, with the file mtime in the past
+				var path = await item.getFilePathAsync();
+				var mtime = (Math.floor(new Date().getTime() / 1000) * 1000) - 2000;
+				await OS.File.setDates(path, null, mtime);
+				item.attachmentSyncedModificationTime = mtime;
+				item.attachmentSyncedHash = await item.attachmentHash;
+				item.attachmentSyncState = "in_sync";
+				await item.saveTx({ skipAll: true });
+
+				// Modify the file externally
+				await Zotero.File.putContentsAsync(path, Zotero.Utilities.randomString());
+
+				// Simulate a watcher backend that reports the group file change on the first
+				// drain and nothing after that
+				var stub = sandbox.stub(watcher, 'getChangedItemKeys');
+				stub.returns(new Set());
+				stub.onFirstCall().returns(new Set([item.key]));
+				watcher.available = true;
+				// Simulate the steady state, with both libraries previously scanned
+				resetWatcherState();
+				markLibrariesScanned(Zotero.Libraries.userLibraryID, group.libraryID);
+
+				var spy = sandbox.spy(Zotero.Sync.Storage.Local, 'checkForUpdatedFiles');
 				// Drain events once per session and then file-sync My Library first and the
 				// group second, as the sync runner does
 				await watcher.snapshot();
-				await makeEngine(Zotero.Libraries.userLibraryID).start();
-				await makeEngine(group.libraryID).start();
+				await makeEngine(userLibraryID, sandbox).start();
+				await makeEngine(group.libraryID, sandbox).start();
+
+				// The group library should have been checked with the changed item rather than
+				// via a full scan -- checkForUpdatedFiles() drains the passed array, so just
+				// check that one was passed
+				var call = spy.getCalls().find(c => c.args[0] == group.libraryID);
+				assert.ok(call, "checkForUpdatedFiles() should be called for the group library");
+				assert.isArray(
+					call.args[1],
+					"checkForUpdatedFiles() should be passed the changed group items"
+				);
+				assert.equal(
+					item.attachmentSyncState,
+					Zotero.Sync.Storage.Local.SYNC_STATE_TO_UPLOAD,
+					"Group file modified on disk should be marked for upload"
+				);
 			}
 			finally {
-				stub.restore();
-				spy.restore();
+				sandbox.restore();
 				watcher.available = savedAvailable;
+				if (originalProfileID) {
+					await profiles.setLibraryProfile(userLibraryID, originalProfileID, { resetSyncState: false });
+				}
+				try {
+					await group.eraseTx({ skipDeleteLog: true });
+				}
+				finally {
+					for (let profileID of profileIDs) {
+						if (profiles.getWebDAVProfile(profileID)) {
+							await profiles.removeWebDAVProfile(profileID, { resetSyncState: false });
+						}
+					}
+				}
 			}
-
-			// The group library should have been checked with the changed item rather than
-			// via a full scan -- checkForUpdatedFiles() drains the passed array, so just
-			// check that one was passed
-			var call = spy.getCalls().find(c => c.args[0] == group.libraryID);
-			assert.ok(call, "checkForUpdatedFiles() should be called for the group library");
-			assert.isArray(
-				call.args[1],
-				"checkForUpdatedFiles() should be passed the changed group items"
-			);
-			assert.equal(
-				item.attachmentSyncState,
-				Zotero.Sync.Storage.Local.SYNC_STATE_TO_UPLOAD,
-				"Group file modified on disk should be marked for upload"
-			);
-
-			await group.eraseTx();
 		});
 	});
 
