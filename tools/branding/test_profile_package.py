@@ -67,6 +67,30 @@ class ProfilePackageTests(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, 'Shared macOS application identity'):
                     self.verify(info={**self.info, 'CFBundleIdentifier': bundle})
 
+    def test_macos_dock_and_display_names_must_both_be_branded(self):
+        """Catch either name reverting, even when the other one is still correct.
+
+        Checking only CFBundleDisplayName leaves the underlying bundle name
+        unchecked. A package must not depend on which name a particular macOS
+        surface (or its cache) chooses to display. These fixtures run the same
+        assembled-package gate used by the release pipeline.
+        """
+        for key in ['CFBundleName', 'CFBundleDisplayName']:
+            for value in ['Zotero', 'zotero', '', None]:
+                with self.subTest(key=key, value=value):
+                    info = {**self.info, key: value}
+                    if value is None:
+                        del info[key]
+                    with self.assertRaisesRegex(AssertionError, 'macOS application name changed: ' + key):
+                        self.verify(info=info)
+
+    def test_macos_display_names_do_not_rename_compatibility_identifiers(self):
+        """Rebranding the Dock must leave executable and URL handlers usable."""
+        self.verify()
+        self.assertEqual(self.info['CFBundleExecutable'], 'zotero')
+        self.assertIn('zotero', [scheme for item in self.info['CFBundleURLTypes']
+                                for scheme in item['CFBundleURLSchemes']])
+
 
 if __name__ == '__main__':
     unittest.main()

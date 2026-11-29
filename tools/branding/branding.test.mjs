@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { ZOTERO_CONFIG } from '../../resource/config.mjs';
+import { transform } from './apply.mjs';
 const require = createRequire(import.meta.url);
 
 test('public product links use EpiLib without redirecting services or attribution', () => {
@@ -80,6 +81,24 @@ test('macOS launches distinguish EpiLib from official Zotero', () => {
 	assert.match(plist, /<key>CFBundleIdentifier<\/key>\s*<string>org\.epilib\.epilib<\/string>/);
 	const build = fs.readFileSync(new URL('../../app/build.sh', import.meta.url), 'utf8');
 	assert.ok(build.includes('org.epilib.epilib-$UPDATE_CHANNEL'));
+});
+
+test('upstream branding overlay restores both macOS app names without renaming launch or URL identifiers', () => {
+	// Exercise the production overlay on the complete plist, rather than only
+	// matching source strings. Independent regressions in either name must be
+	// repaired, and running the overlay again must leave the result unchanged.
+	const file = 'app/mac/Contents/Info.plist';
+	const branded = fs.readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
+	for (const keys of [['CFBundleName'], ['CFBundleDisplayName'], ['CFBundleName', 'CFBundleDisplayName']]) {
+		let upstream = branded;
+		for (const key of keys) {
+			upstream = upstream.replace(new RegExp(`(<key>${key}</key>\\s*<string>)EpiLib(</string>)`), '$1Zotero$2');
+		}
+		assert.notEqual(upstream, branded, 'The fixture must actually contain an upstream display name');
+		const restored = transform(file, upstream);
+		assert.equal(restored, branded, keys.join(', '));
+		assert.equal(transform(file, restored), restored, 'The overlay must be idempotent');
+	}
 });
 
 test('temporary files and shutdown cleanup never share Zotero scratch directories', () => {

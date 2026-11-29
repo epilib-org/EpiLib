@@ -912,10 +912,12 @@ if [ $BUILD_MAC == 1 ]; then
 			| xargs -0 /usr/bin/codesign --force --sign -
 	fi
 	
-	# Build and notarize disk image
-	# Preserve existing development launch commands while distributing the branded bundle.
-	rm -rf "$STAGE_DIR/Zotero.app"
-	ln -s EpiLib.app "$STAGE_DIR/Zotero.app"
+	# Preserve the historical terminal command, but enter the real branded
+	# bundle before macOS registers the running app's Dock identity. A plain
+	# Zotero.app symlink can retain the old name despite a correct Info.plist.
+	python3 "$CALLDIR/scripts/create_macos_compat_launcher.py" "$STAGE_DIR"
+
+	# Build and notarize disk image (only the native EpiLib.app is distributed).
 	if [ $PACKAGE == 1 ]; then
 		if [ $MAC_NATIVE == 1 ]; then
 			echo "Creating Mac installer"

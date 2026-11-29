@@ -29,7 +29,11 @@
   "literalOverrides": {
     "resource/config.mjs": [["CLIENT_NAME: 'Zotero'", "CLIENT_NAME: '{product}'"], ["DATA_DIRECTORY_NAME: 'Zotero'", "DATA_DIRECTORY_NAME: '{product}'"]],
     "app/assets/application.ini": [["Name=Zotero\n", "Name={product}\n"], ["Vendor=Zotero\n", "Vendor={product}\n"]],
-    "app/mac/Contents/Info.plist": [["<string>org.zotero.zotero</string>", "<string>org.epilib.epilib</string>"]],
+    "app/mac/Contents/Info.plist": [
+      ["<string>org.zotero.zotero</string>", "<string>org.epilib.epilib</string>"],
+      ["<key>CFBundleName</key>\n\t<string>Zotero</string>", "<key>CFBundleName</key>\n\t<string>{product}</string>"],
+      ["<key>CFBundleDisplayName</key>\n\t<string>Zotero</string>", "<key>CFBundleDisplayName</key>\n\t<string>{product}</string>"]
+    ],
     "app/assets/branding/locale/brand.dtd": [["\"Zotero\"", "\"{product}\""]],
     "app/assets/branding/locale/brand.properties": [["=Zotero", "={product}"]],
     "app/assets/branding/locale/brand.ftl": [
@@ -60,11 +64,11 @@
     "app/assets/prefs.js": ["^pref\\(\"app\\.update\\.auto\", false\\);$"],
     "app/assets/branding/locale/brand.properties": ["^brandShortName=EpiLib$", "^brandFullName=EpiLib$"],
     "app/assets/branding/locale/brand.ftl": ["^-brand-full-name = EpiLib$"],
-    "app/mac/Contents/Info.plist": ["<key>CFBundleDisplayName</key>\\s*<string>EpiLib</string>", "<key>CFBundleIdentifier</key>\\s*<string>org\\.epilib\\.epilib</string>", "<key>CFBundleIconFile</key>\\s*<string>epilib\\.icns</string>"],
+    "app/mac/Contents/Info.plist": ["<key>CFBundleName</key>\\s*<string>EpiLib</string>", "<key>CFBundleDisplayName</key>\\s*<string>EpiLib</string>", "<key>CFBundleIdentifier</key>\\s*<string>org\\.epilib\\.epilib</string>", "<key>CFBundleIconFile</key>\\s*<string>epilib\\.icns</string>"],
     "app/linux/zotero.desktop": ["^Name=EpiLib$", "x-scheme-handler/zotero"],
     "app/win/installer/defines.nsi": ["BrandShortName\\s+\"EpiLib\"", "InstallerRegistryKey\\s+\"Software\\\\EpiLib\"", "AppPathAlias\\s+\"EpiLib\\.exe\""],
     "app/win/installer/app.tag": ["Title=\"EpiLib\""],
-    "app/build.sh": ["APPDIR=\"\\$STAGE_DIR/EpiLib\\.app\"", "rebrand-integrations\\.py", "ln -s EpiLib\\.app"],
+    "app/build.sh": ["APPDIR=\"\\$STAGE_DIR/EpiLib\\.app\"", "rebrand-integrations\\.py", "create_macos_compat_launcher\\.py"],
     "js-build/reader.js": ["require\\('./branding'\\)"],
     "js-build/note-editor.js": ["require\\('./branding'\\)"],
     "chrome/content/zotero/about.xhtml": ["alt=\"EpiLib\"", "about\\.epilibFork", "about\\.createdBy"],
