@@ -36,6 +36,9 @@ jobs:
           CI: '1'
         run: |
           npm ci
+          # Includes a native Cocoa fixture launched through the historical
+          # Zotero.app command, to catch Dock/bundle identity regressions.
+          node --test js-build/test/launch.test.js
           app/scripts/fetch_xulrunner -p m
           npm run build
           test/runtests.sh -f -b tabPaneLifecycle tabs reader readerContextMenu noteTab noteeditor

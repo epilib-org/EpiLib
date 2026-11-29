@@ -1,6 +1,6 @@
 #!/bin/bash
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-ROOT_DIR="$( cd "$( dirname "$SCRIPT_DIR" )" && pwd )"
+SCRIPT_DIR="$( CDPATH= cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+ROOT_DIR="$( CDPATH= cd "$( dirname "$SCRIPT_DIR" )" && pwd -P )"
 
 case "$OSTYPE" in
   msys*|mingw*|cygwin*) IS_CYGWIN=1 ;;
@@ -17,7 +17,9 @@ function makePath {
 
 if [ -z "$Z_EXECUTABLE" ]; then
 	if [ "`uname`" == "Darwin" ]; then
-		Z_EXECUTABLE="$ROOT_DIR/app/staging/Zotero.app/Contents/MacOS/zotero"
+		# Launch the branded bundle directly. Using its legacy Zotero.app alias
+		# can leave macOS displaying that alias on the running Dock item.
+		Z_EXECUTABLE="$ROOT_DIR/app/staging/EpiLib.app/Contents/MacOS/zotero"
 	else
 		arch=""
 		if [ "$(uname -m)" = "aarch64" ]; then

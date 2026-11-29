@@ -70,6 +70,11 @@ def check_runtime_identity(resources, config, mac_info=None):
         for key, value in config['runtimeIdentity'].items():
             assert f"{key}: '{value}'" in runtime, f'Packaged identity changed: {key}'
     if mac_info is not None:
+        # macOS consumers can read either the bundle name or its display name.
+        # Validate both on the finished app: a correct application.ini or one
+        # correct plist field must not conceal a stale upstream OS-facing name.
+        for key in ['CFBundleName', 'CFBundleDisplayName']:
+            assert mac_info.get(key) == config['productName'], f'macOS application name changed: {key}'
         allowed = [config['runtimeIdentity']['BUNDLE_ID'] + suffix
                    for suffix in ['', '-source', '-dev', '-beta']]
         assert mac_info['CFBundleIdentifier'] in allowed, 'Shared macOS application identity'
@@ -134,7 +139,6 @@ def check(bundle):
         image = base64.b64decode(re.search(r'base64,([^"]+)', full).group(1))
         assert image == (root / 'epilib-icons/full-transparent.png').read_bytes()
     if mac:
-        assert info['CFBundleDisplayName'] == name
         icon = resources / info['CFBundleIconFile']
         assert hashlib.sha256(icon.read_bytes()).hexdigest() == approved['app/mac/Contents/Resources/epilib.icns']
     elif (bundle / 'zotero.exe').exists():

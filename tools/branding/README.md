@@ -33,12 +33,37 @@ References to actual external services such as Zotero Storage, zotero.org
 accounts, upstream documentation, the Zotero RDF format and upstream credits
 retain their correct names. Mobile backend behavior is unchanged by this rebrand.
 
-The macOS build creates `app/staging/EpiLib.app` and a `Zotero.app` symlink in the
-same staging directory for existing development launchers. The executable remains
-`Contents/MacOS/zotero` for existing launchers. Normal launches now use independent
+The macOS build creates `app/staging/EpiLib.app` and a compatibility launcher at
+`app/staging/Zotero.app/Contents/MacOS/zotero`. Older builds used a top-level app
+symlink, which allowed macOS to register the running app under the old bundle
+path. The compatibility launcher now executes the real `EpiLib.app` native
+binary through its physical path, preserving the caller's arguments and
+environment. Both old and new terminal commands work. Compatibility resource
+paths remain relative symlinks; the native bundle and executable are unchanged.
+Only `EpiLib.app` is distributed. Normal launches now use independent
 EpiLib profile and data directories; no custom launcher is required for isolation.
 Explicit `-profile` and `-datadir` arguments still override the defaults. An old
 launcher with explicit Zotero paths will therefore keep using those paths.
+
+macOS package checks require both `CFBundleName` and `CFBundleDisplayName` to be
+`EpiLib`; the upstream overlay restores either field if it reverts to `Zotero`.
+An existing Dock shortcut can still point to an older downloaded app, independently
+of a correctly branded new build. If its tooltip says Zotero, check the shortcut's
+target and replace that shortcut with the current `EpiLib.app`. Renaming the
+executable or compatibility URL scheme is not needed to change the Dock label.
+
+From the desktop checkout, `./scripts/run.sh` launches the physical EpiLib bundle.
+It also accepts explicit profile/data arguments unchanged, uses no hardcoded home
+directory, and does not rebuild. `scripts/rebuild.sh` builds the app separately.
+The development build-and-run wrapper and native test runner also launch
+`EpiLib.app` directly. `js-build/test/launch.test.js` executes these shell scripts
+against a recording app fixture to verify the literal launch path, argument
+preservation, symlinked checkout handling, and missing-build errors. A macOS smoke
+test also compiles a disposable Cocoa app and checks its actual bundle identity
+when entered through the historical command; the macOS CI job runs that test.
+After changing app/build inputs, rebuild with `./scripts/rebuild.sh` before
+handing the app back for verification. Check the running bundle URL and actual
+Dock tooltip; checking only the plist or saved Dock shortcut is insufficient.
 
 ### Fresh Profiles and Data
 
