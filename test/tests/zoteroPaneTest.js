@@ -102,6 +102,44 @@ describe("ZoteroPane", function () {
 			assert.equal(selected, noteID);
 		})
 	})
+
+	describe("#updateNewNoteMenu()", function () {
+		async function openNoteMenu() {
+			let button = zp.libraryView.getElement('zotero-tb-note-add');
+			let popup = button.querySelector('menupopup');
+			let shown = new Promise(resolve => popup.addEventListener('popupshown', resolve, { once: true }));
+			button.open = true;
+			await shown;
+			let childNoteItem = popup.querySelector('menuitem[command="cmd_zotero_newChildNote"]');
+			let disabled = childNoteItem.disabled;
+			let hidden = new Promise(resolve => popup.addEventListener('popuphidden', resolve, { once: true }));
+			popup.hidePopup();
+			await hidden;
+			return disabled;
+		}
+
+		it("should enable New Item Note when a regular item is selected", async function () {
+			await selectLibrary(win);
+			var item = await createDataObject('item');
+			await zp.itemsView.selectItem(item.id);
+			assert.isFalse(await openNoteMenu());
+		});
+
+		it("should enable New Item Note when a child note is selected", async function () {
+			await selectLibrary(win);
+			var item = await createDataObject('item');
+			var note = await createDataObject('item', { itemType: 'note', parentID: item.id });
+			await zp.itemsView.selectItem(note.id);
+			assert.isFalse(await openNoteMenu());
+		});
+
+		it("should disable New Item Note when a standalone note is selected", async function () {
+			await selectLibrary(win);
+			var note = await createDataObject('item', { itemType: 'note' });
+			await zp.itemsView.selectItem(note.id);
+			assert.isTrue(await openNoteMenu());
+		});
+	});
 	
 	describe("#newCollection()", function () {
 		it("should create a collection", async function () {
@@ -1346,6 +1384,34 @@ describe("ZoteroPane", function () {
 			await zp.buildItemContextMenu();
 			assert.isTrue(removeItems.hidden, "Not offered alongside a saved search");
 			assert.isFalse(moveToTrash.hidden, "Move to Trash is still offered");
+
+			await selectLibrary(win);
+		});
+
+		it("should offer Remove from Collection when parent items are selected along with their child items", async function () {
+			let collection = await createDataObject('collection');
+			let item = await createDataObject('item', { collections: [collection.id] });
+			let note = await createDataObject('item', { itemType: 'note', parentID: item.id });
+
+			let menu = win.document.getElementById('zotero-itemmenu');
+			let removeItems = menu.querySelector('.zotero-menuitem-remove-items');
+
+			await zp.collectionsView.selectByID("C" + collection.id);
+			await waitForItemsLoad(win);
+
+			await zp.itemsView.selectItems([note.id]);
+			await zp.buildItemContextMenu();
+			assert.isTrue(removeItems.hidden, "Not offered for a child item on its own");
+
+			await zp.itemsView.selectItems([item.id, note.id]);
+			assert.equal(zp.itemsView.selection.count, 2);
+			await zp.buildItemContextMenu();
+			assert.isFalse(removeItems.hidden, "Offered for a parent item and its child");
+
+			await zp.itemsView.deleteSelection();
+			assert.isFalse(item.inCollection(collection.id));
+			assert.isFalse(note.deleted);
+			assert.equal(note.parentItemID, item.id);
 
 			await selectLibrary(win);
 		});

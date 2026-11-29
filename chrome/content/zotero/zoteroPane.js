@@ -2136,7 +2136,7 @@ var ZoteroPane = new function () {
 		}
 		var items = ZoteroPane_Local.getSelectedItems();
 		var cmd = document.getElementById('cmd_zotero_newChildNote');
-		cmd.setAttribute("disabled", !this.canEdit() ||
+		cmd.toggleAttribute("disabled", !this.canEdit() ||
 			!(items.length == 1 && (items[0].isRegularItem() || !items[0].isTopLevelItem())));
 		
 		Zotero.MenuManager.updateMenuPopup(
@@ -4480,7 +4480,7 @@ var ZoteroPane = new function () {
 		// Removing from a collection isn't meaningful when a saved search is also
 		// selected, since its items needn't be in any of the collections
 		if (collectionTreeRows.every(row => row.isCollection())
-				&& items.every(item => item.isTopLevelItem())) {
+				&& Zotero.Items.keepTopLevel(items).every(item => item.isTopLevelItem())) {
 			menu.childNodes[m.removeItems].setAttribute('label', Zotero.getString('pane.items.menu.remove' + multiple));
 			show.add(m.removeItems);
 		}

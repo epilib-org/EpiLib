@@ -2044,6 +2044,8 @@ Zotero_Preferences.Sync = {
 			return;
 		}
 
+		Zotero.Prefs.set('sync.storage.username', Zotero.Prefs.get('sync.storage.username').trim());
+
 		if (oldProtocol != newProtocol || oldURL != newURL) {
 			await Zotero.Sync.Storage.Local.resetAllSyncStates(Zotero.Libraries.userLibraryID);
 		}
