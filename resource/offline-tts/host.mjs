@@ -3,8 +3,9 @@ import { KittenNativeAdapter, PocketNativeAdapter } from '../speech/native-adapt
 
 /** A registry of trusted native adapters shares one bounded worker broker. */
 export class OfflineSpeechHost {
- constructor({ configuration, workerFactory }) {
+ constructor({ configuration, workerFactory, configurationForEngine }) {
   this.configuration = configuration;
+  this.configurationForEngine = configurationForEngine;
   this.adapters = new Map([new KittenNativeAdapter(), new PocketNativeAdapter()].map(adapter => [adapter.id, adapter]));
   this.transport = new WorkerTransport({ workerFactory });
  }
@@ -18,7 +19,7 @@ export class OfflineSpeechHost {
   const adapter = this.adapters.get(input.engine);
   if (!adapter) throw new Error('Invalid offline speech operation');
   return this.transport.request(adapter.id, { ...adapter.validate(input),
-   configuration: { ...this.configuration, engineID: adapter.nativeID } });
+   configuration: { ...(this.configurationForEngine?.(adapter.id) || this.configuration), engineID: adapter.nativeID } });
  }
  /** Reader closure, rather than pause/preview/voice change, owns disposal. */
  close() { this.transport.close(); }

@@ -674,6 +674,17 @@ echo "manifest	integration/libreoffice/chrome.manifest" >> chrome.manifest
 # Delete files that shouldn't be distributed
 find chrome -name .DS_Store -exec rm -f {} \;
 
+# Optional weights never belong to the distributed app, even after a fixture build.
+# Test payloads are unpacked only for isolated integration tests; production drops them.
+rm -rf resource/reader/kokoro/model resource/reader/kokoro/voices
+rm -rf resource/kokoro-native/model.onnx resource/offline-tts-native/kitten resource/offline-tts-native/pocket
+if [ -d resource/speech-test-downloads ]; then
+	if [ "$include_tests" -eq 1 ]; then
+		mv resource/speech-test-downloads "$app_dir/speech-test-downloads"
+	else
+		rm -rf resource/speech-test-downloads
+	fi
+fi
 # Native inference assets must remain unpacked for the OS dynamic loader.
 if [ -d resource/offline-tts-native ]; then
 	mv resource/offline-tts-native "$app_dir/offline-tts-native"

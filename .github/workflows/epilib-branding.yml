@@ -46,7 +46,9 @@ jobs:
           node --test js-build/test/reader-source.test.js
           node --test test/node/kokoro-*.test.mjs
           node --test test/node/offline-speech-*.test.mjs test/node/speech-*.test.mjs
-          node --test js-build/test/speech-runtime.test.js
+          node --test js-build/test/speech-runtime.test.js js-build/test/optional-speech-packaging.test.js js-build/test/rebuild.test.js
+          node tools/speech/prepare-test-assets.cjs
+          python3 test/speech_optional_package_test.py
           python3 test/kokoro_native_test.py
           python3 test/kokoro_package_test.py
           python3 test/offline_tts_native_test.py
@@ -54,9 +56,9 @@ jobs:
           python3 test/offline_tts_package_test.py
           # Real local model inference, decoded audio and scroll-pause behavior
           # run with networking disabled in the disposable Gecko test profile.
-          test/runtests.sh -f tabPaneLifecycle tabs reader readerContextMenu readerReadAloud readerReadAloudOptions readerReadAloudReopen kokoroReadAloud offlineSpeech speechEngineRegistry noteTab noteeditor
-          python3 tools/kokoro-native/check-package.py app/staging/EpiLib.app
-          python3 tools/offline-tts/check-package.py app/staging/EpiLib.app
+          test/runtests.sh -f tabPaneLifecycle tabs reader readerContextMenu readerReadAloud readerReadAloudOptions readerReadAloudReopen kokoroReadAloud offlineSpeech speechEngineRegistry optionalSpeechModels noteTab noteeditor
+          ./scripts/rebuild.sh
+          python3 tools/speech/check-package.py app/staging/EpiLib.app
   windows-installer-isolation:
     runs-on: windows-latest
     timeout-minutes: 15

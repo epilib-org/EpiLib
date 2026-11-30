@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import plistlib
 import re
+import runpy
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -148,6 +149,11 @@ def check(bundle):
     else:
         assert f'Name={name}' in (bundle / 'zotero.desktop').read_text()
         assert hashlib.sha256((bundle / 'icons/icon128.png').read_bytes()).hexdigest() == approved['app/linux/icons/icon128.png']
+    if mac:
+        # Keep the portable rebuild entry point's contract stable while composing
+        # release checks here. The speech gate examines the finished archive and
+        # rejects weights/test payloads, not merely missing source files.
+        runpy.run_path(str(root / 'tools/speech/check-package.py'))['check'](app)
     print(f'Finished package passed branding, artwork, menu-icon, update and runtime-identity checks: {bundle}')
 
 

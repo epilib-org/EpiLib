@@ -225,6 +225,11 @@ while IFS=$'\t' read -r status path; do
 			zip_files+=("$path")
 			ftl_files+=("$path")
 			;;
+		resource/speech-test-downloads/*|resource/reader/kokoro/model/*|resource/reader/kokoro/voices/*)
+			# build.sh excludes these payloads from production. Never bypass that
+			# rule by zipping a later fixture/cache change straight into omni.ja.
+			fall_back "Speech model payloads require a full rebuild"
+			;;
 		resource/offline-tts-native/*)
 			fall_back "Offline speech assets require an unpacked rebuild"
 			;;

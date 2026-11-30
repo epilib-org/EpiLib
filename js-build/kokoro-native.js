@@ -26,7 +26,8 @@ async function buildNative() {
 	await builder.compileBridge({ name: 'libepilib-kokoro.dylib', source: path.join(source, 'kokoro.cpp'),
 		linkArguments: arch => [runtimes[arch]] });
 	builder.merge('libonnxruntime.1.21.0.dylib', Object.values(runtimes));
-	await fs.copy(path.join(root, 'reader/.kokoro-assets/model/onnx/model_quantized.onnx'), path.join(target, 'model.onnx'));
+	if (process.env.EPILIB_SPEECH_TEST_ASSETS === '1') await fs.copy(path.join(root, 'reader/.kokoro-assets/model/onnx/model_quantized.onnx'), path.join(target, 'model.onnx'));
+	else await fs.remove(path.join(target, 'model.onnx'));
 	await fs.copy(path.join(source, 'vendor/ONNX-LICENSE.txt'), path.join(target, 'ONNX-LICENSE.txt'));
 }
 module.exports = buildNative;
