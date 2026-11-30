@@ -24,6 +24,8 @@ var Zotero_Read_Aloud_Voices = new function () {
 			ftl,
 			remoteInterface: getReadAloudRemoteInterface(browserWindow),
 			nativeInterface: getReadAloudNativeInterface?.(browserWindow),
+			models: io.dataIn.models,
+			modelInterface: io.dataIn.getReadAloudModelInterface?.(browserWindow),
 			onOpenLink: (url) => {
 				let win = Services.wm.getMostRecentWindow('navigator:browser');
 				if (win) {

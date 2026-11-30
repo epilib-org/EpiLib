@@ -1,3 +1,5 @@
+> Model weights are now optional downloads. See [optional speech packaging](../speech/README.md) for installation and test-fixture preparation. Native runtimes remain bundled.
+
 # Additional offline read-aloud engines
 
 EpiLib bundles **KittenTTS Nano 0.8 INT8** and **Pocket TTS INT8** on macOS,
@@ -78,7 +80,8 @@ python3 test/offline_tts_package_test.py
 CI=1 test/runtests.sh -f -b speechEngineRegistry offlineSpeech readerReadAloudReopen readerReadAloudOptions readerReadAloud kokoroReadAloud
 # Restore the normal application after running the test build.
 ./scripts/rebuild.sh
-python3 tools/offline-tts/check-package.py app/staging/EpiLib.app
+./scripts/rebuild.sh
+python3 tools/speech/check-package.py app/staging/EpiLib.app
 ```
 
 Pure tests cover engine selection, privileged request validation, model lifetime,

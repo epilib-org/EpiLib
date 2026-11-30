@@ -307,6 +307,14 @@ class ReaderInstance {
 			}
 		}
 
+		// Model availability is loaded from a verified, application-owned store.
+		// No download occurs while opening a document. Preserve leases until uninit.
+		const { getSpeechModelService } = ChromeUtils.importESModule('resource://zotero/speech/model-service.mjs');
+		this._speechModelService = await getSpeechModelService();
+		this._speechModelLeases = new Map();
+		this._speechModelSnapshot = {};
+		this._refreshSpeechModels();
+		this._speechModelUnsubscribe = this._speechModelService.store.subscribe(() => this._refreshSpeechModels());
 		this._internalReader = this._iframeWindow.wrappedJSObject.createReader(Components.utils.cloneInto({
 			type: this._type,
 			data,
@@ -342,6 +350,8 @@ class ReaderInstance {
 			readAloudEnabledVoices: await this._getReadAloudEnabledVoices(),
 			readAloudRemoteInterface: this._getReadAloudRemoteInterface(this._iframeWindow),
 			readAloudNativeInterface: this._getReadAloudNativeInterface(this._iframeWindow),
+			readAloudModels: this._speechModelSnapshot,
+			readAloudModelInterface: this._getReadAloudModelInterface(this._iframeWindow),
 			readAloudHighlightGranularity: Zotero.Prefs.get('reader.readAloud.highlightGranularity'),
 			readAloudPauseOnScroll: Zotero.Prefs.get('reader.readAloud.pauseOnScroll'),
 			getSDTPack: this._createGetSDTPack(this._iframeWindow),
@@ -843,6 +853,9 @@ class ReaderInstance {
 			return;
 		}
 		this._isUninitialized = true;
+		this._speechModelUnsubscribe?.();
+		for (const lease of this._speechModelLeases?.values() || []) lease.release();
+		this._speechModelLeases?.clear();
 		this._offlineSpeechHost?.close();
 		this._offlineSpeechHost = null;
 		this._kokoroNativeHost?.close();
@@ -1967,9 +1980,38 @@ class ReaderInstance {
 		// Do nothing in the base class -- instance types override this
 	}
 
+	/** Supply manifest-validated bytes to content workers without filesystem access. */
+	_getReadAloudModelInterface(targetWindow) {
+		return input => new targetWindow.Promise((resolve, reject) => {
+			const request = Cu.cloneInto(input, globalThis);
+			if (request.operation !== 'read-model-asset' || !this._speechModelLeases.has(request.engine)) {
+				reject(new targetWindow.Error('Speech model is not installed')); return;
+			}
+			this._speechModelService.readAsset(request.engine, request.path).then(
+				result => resolve(Cu.cloneInto(result, targetWindow)),
+				error => reject(new targetWindow.Error(error.message)));
+		});
+	}
+
 	/**
-	 * Expose validated tensor/text speech operations on supported macOS builds. Paths
-	 * come from the running bundle, never a user profile or content request. Each
+	 * React only to catalog changes, not progress notifications. Leases prevent
+	 * Settings from deleting files until this reader closes, even when paused.
+	 * Store subscriptions belong to the reader and are removed by uninit().
+	 */
+	_refreshSpeechModels() {
+		if (this._isUninitialized) return;
+		const models = this._speechModelService.snapshot();
+		if (JSON.stringify(models) === JSON.stringify(this._speechModelSnapshot)) return;
+		this._speechModelSnapshot = models;
+		for (const id of Object.keys(models)) {
+			if (!this._speechModelLeases.has(id)) this._speechModelLeases.set(id, this._speechModelService.store.acquire(id));
+		}
+		this._internalReader?.setReadAloudModels(Cu.cloneInto(models, this._iframeWindow)).catch(Zotero.logError);
+	}
+
+	/**
+	 * Expose validated tensor/text speech operations on supported macOS builds. Runtime paths
+	 * come from the bundle; model paths come only from the verified model store. Each
 	 * reader retains its host until uninit(), independently of playback controls.
 	 */
 	_getReadAloudNativeInterface(targetWindow) {
@@ -1979,20 +2021,24 @@ class ReaderInstance {
 		const { KokoroNativeHost } = ChromeUtils.importESModule('resource://zotero/kokoro/host.mjs');
 		this._kokoroNativeHost ||= new KokoroNativeHost({
 			workerFactory: () => new ChromeWorker('resource://zotero/kokoro/native-worker.js'),
-			configuration: {
+			configurationForModel: () => ({
 				libraryPath: PathUtils.join(directory, 'libepilib-kokoro.dylib'),
-				modelPath: PathUtils.join(directory, 'model.onnx'),
+				modelPath: this._speechModelService.store.location('kokoro')
+					? PathUtils.join(this._speechModelService.store.location('kokoro'), 'model', 'onnx', 'model_quantized.onnx') : '',
 				appleSilicon: Services.appinfo.XPCOMABI.startsWith('aarch64'),
 				// navigator is supported across Gecko versions; sysinfo's optional
 				// CPU-count property can throw and prevent the reader from opening.
 				threads: Math.max(2, Math.min(8, targetWindow.navigator.hardwareConcurrency || 2))
-			}
+			})
 		});
 		// Additional engines share a separate narrow host with fixed bundle paths.
 		const { OfflineSpeechHost } = ChromeUtils.importESModule('resource://zotero/offline-tts/host.mjs');
 		const speechRoot = PathUtils.join(executable.parent.parent.path, 'Resources', 'app', 'offline-tts-native');
 		this._offlineSpeechHost ||= new OfflineSpeechHost({
 			workerFactory: () => new ChromeWorker('resource://zotero/offline-tts/native-worker.js'),
+			configurationForEngine: id => ({ root: this._speechModelService.store.location(id) || '',
+				libraryPath: PathUtils.join(speechRoot, 'libepilib-offline-tts.dylib'),
+				threads: Math.max(2, Math.min(8, targetWindow.navigator.hardwareConcurrency || 2)) }),
 			configuration: { root: speechRoot, libraryPath: PathUtils.join(speechRoot, 'libepilib-offline-tts.dylib'),
 				threads: Math.max(2, Math.min(8, targetWindow.navigator.hardwareConcurrency || 2)) }
 		});
@@ -2000,6 +2046,11 @@ class ReaderInstance {
 			// Clone into the host realm so validation cannot invoke content getters
 			// during native work, and clone audio back into the reader's realm.
 			const request = Cu.cloneInto(input, globalThis);
+			const id = request.engine || 'kokoro';
+			if (!this._speechModelLeases.has(id)) {
+				reject(new targetWindow.Error('Download this speech model in Settings → General → Read Aloud')); return;
+			}
+
 			(request.engine ? this._offlineSpeechHost : this._kokoroNativeHost).request(request).then(
 				result => resolve(Cu.cloneInto(result, targetWindow)),
 				error => reject(new targetWindow.Error(error.message))
@@ -2167,6 +2218,8 @@ class ReaderInstance {
 				ftl,
 				getReadAloudRemoteInterface: win => this._getReadAloudRemoteInterface(win),
 				getReadAloudNativeInterface: win => this._getReadAloudNativeInterface(win),
+				models: this._speechModelSnapshot,
+				getReadAloudModelInterface: win => this._getReadAloudModelInterface(win),
 			},
 			dataOut: null,
 			openVoicesDialog: ({ tier }) => {
@@ -2198,6 +2251,8 @@ class ReaderInstance {
 				ftl,
 				getReadAloudRemoteInterface: win => this._getReadAloudRemoteInterface(win),
 				getReadAloudNativeInterface: win => this._getReadAloudNativeInterface(win),
+				models: this._speechModelSnapshot,
+				getReadAloudModelInterface: win => this._getReadAloudModelInterface(win),
 			},
 			dataOut: null,
 		};

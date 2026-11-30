@@ -202,6 +202,36 @@ before(function () {
 });
 
 /**
+ * Install pinned speech fixtures through the production store into this runner's
+ * disposable profile. Existing offline integration cases remain unchanged: they
+ * now exercise downloaded model paths instead of weights inside the executable.
+ * Fixture payloads exist only after tools/speech/prepare-test-assets.cjs; normal
+ * packages never include them. Transport alone is replaced with local copies.
+ */
+before(async function () {
+	this.timeout(180000);
+	const root = PathUtils.join(Services.dirsvc.get('XREExeF', Ci.nsIFile).parent.parent.path,
+		'Resources', 'app', 'speech-test-downloads');
+	if (!await IOUtils.exists(root)) return;
+	const { getSpeechModelService, GeckoModelPlatform } = ChromeUtils.importESModule('resource://zotero/speech/model-service.mjs');
+	const platform = new GeckoModelPlatform();
+	const download = platform.download;
+	const service = await getSpeechModelService({ testRoot:PathUtils.join(Zotero.Profile.dir, 'speech-models'), ioPlatform:platform });
+	platform.download = async (url, destination) => {
+		let source;
+		for (const model of service.store.catalog) {
+			const entry = model.downloads.find(entry => entry.url === url);
+			if (entry) source = model.id === 'kokoro' ? platform.join(root,'kokoro',entry.path)
+				: entry.entries ? PathUtils.join(root, model.id+'.tar.bz2') : PathUtils.join(root, entry.path.split('/').pop());
+		}
+		if (!source) throw new Error('Unknown speech test fixture');
+		await IOUtils.copy(source, destination);
+	};
+	try { for (const model of service.store.catalog) await service.store.install(model.id); }
+	finally { platform.download = download; }
+});
+
+/**
  * Clear all prefs, and reset those set in runtests.sh to original values
  */
 function resetPrefs() {

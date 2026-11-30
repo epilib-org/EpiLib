@@ -27,6 +27,8 @@ var Zotero_Read_Aloud_First_Run = new function () {
 			loggedIn: Zotero.Sync.Runner.enabled,
 			remoteInterface: getReadAloudRemoteInterface(browserWindow),
 			nativeInterface: getReadAloudNativeInterface?.(browserWindow),
+			models: io.dataIn.models,
+			modelInterface: io.dataIn.getReadAloudModelInterface?.(browserWindow),
 			onOpenLink: (url) => {
 				let win = Services.wm.getMostRecentWindow('navigator:browser');
 				if (win) {

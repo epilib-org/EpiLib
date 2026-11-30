@@ -315,6 +315,18 @@
 					</menupopup>
 				</menulist>
 			</hbox>
+			<html:h3>Offline voice models</html:h3>
+			<html:p id="speech-model-message" role="status">Checking installed models…</html:p>
+			<html:table style="width:100%; table-layout:fixed; border-collapse:collapse; border:1px solid var(--fill-quinary);" aria-label="Offline voice model downloads">
+				<html:thead><html:tr>
+					<html:th style="width:22%; padding:8px; text-align:start;">Model</html:th>
+					<html:th style="width:15%; padding:8px; text-align:start;">Download</html:th>
+					<html:th style="width:43%; padding:8px; text-align:start;">Status</html:th>
+					<html:th style="width:20%; padding:8px; text-align:start;">Action</html:th>
+				</html:tr></html:thead>
+				<html:tbody id="speech-model-downloads"/>
+			</html:table>
+
 		</groupbox>
 
 		<groupbox id="zotero-prefpane-locate-groupbox" aria-label="&zotero.preferences.prefpane.locate;" aria-describedby="preferences-locate-library-lookup-intro">

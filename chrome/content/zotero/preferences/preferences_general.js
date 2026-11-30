@@ -60,9 +60,12 @@ Zotero_Preferences.General = {
 		this._initEbookFontFamilyMenu();
 		this._initAutoDisableToolCheckbox();
 		this._initRecognitionUI();
+		this._initSpeechModels();
 	},
 
 	uninit: function () {
+		this._speechModelsClosed = true;
+		this._speechModelsView?.destroy();
 		if (this._recognitionURLObserver !== undefined) {
 			Zotero.Prefs.unregisterObserver(this._recognitionURLObserver);
 			delete this._recognitionURLObserver;
@@ -74,6 +77,23 @@ Zotero_Preferences.General = {
 		this._providerKeysScope = null;
 		window.removeEventListener('focus', this._providerKeysFocus);
 		document.getElementById('zotero-prefpane-general').removeEventListener('showing', this._providerKeysFocus);
+	},
+
+	/** Initialize the optional-model controls without blocking the preferences pane. */
+	async _initSpeechModels() {
+		this._speechModelsClosed = false;
+		const message = document.getElementById('speech-model-message');
+		try {
+			const { getSpeechModelService } = ChromeUtils.importESModule('resource://zotero/speech/model-service.mjs');
+			const { SpeechModelsView } = ChromeUtils.importESModule('chrome://zotero/content/preferences/speechModels.mjs');
+			const service = await getSpeechModelService();
+			if (this._speechModelsClosed) return;
+			this._speechModelsView = new SpeechModelsView(document, service);
+			message.textContent = 'Download a model once to use it offline. System voices are always available. Models remain installed when EpiLib is updated.';
+		}
+		catch (error) {
+			if (!this._speechModelsClosed) message.textContent = `Unable to open speech model downloads: ${error.message}`;
+		}
 	},
 
 	/**

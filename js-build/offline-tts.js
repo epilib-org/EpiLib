@@ -1,7 +1,8 @@
 'use strict';
 /**
  * Package fixed Kitten/Pocket assets and a universal macOS streaming bridge.
- * Downloads happen during development/build only, never during reader use.
+ * Native runtime downloads happen during build. Model fixtures require an explicit
+ * test-assets flag; production users install models through Settings.
  * Every archive/voice is pinned by SHA-256; failed verification stops the build.
  * No developer paths or globally installed speech packages are required.
  */
@@ -20,7 +21,8 @@ async function buildOfflineSpeech() {
 	const cache = path.join(root, '.offline-tts-assets');
 	const target = path.join(root, 'build/resource/offline-tts-native');
 	await fs.ensureDir(cache); await fs.ensureDir(target);
-	for (const asset of manifest) {
+	const includeModels = process.env.EPILIB_SPEECH_TEST_ASSETS === '1';
+	for (const asset of manifest.filter(asset => includeModels || asset.file === 'runtime.tar.bz2')) {
 		const file = path.join(cache, asset.file);
 		if (!await fs.pathExists(file)) {
 			execFileSync('curl', ['--fail', '--location', '--retry', '2', '--output', `${file}.part`, asset.url]);
@@ -32,13 +34,14 @@ async function buildOfflineSpeech() {
 	}
 	// Extract only verified upstream archives. Their versioned directories are
 	// build cache entries; install just the runtime/model files required below.
-	for (const { archive, directory } of packages) {
+	for (const { archive, directory } of packages.filter(pkg => includeModels || pkg.id === 'runtime')) {
 		if (!await fs.pathExists(path.join(cache, directory))) execFileSync('tar', ['-xjf', path.join(cache, `${archive}.tar.bz2`), '-C', cache]);
 	}
 	for (const name of ['libsherpa-onnx-c-api.dylib', 'libonnxruntime.dylib']) {
 		await fs.copy(path.join(cache, packages.find(entry => entry.id === 'runtime').directory, 'lib', name), path.join(target, name));
 	}
 	for (const { id, directory, files = [], references = [] } of packages) {
+		if (id !== 'runtime' && !includeModels) { await fs.remove(path.join(target, id)); continue; }
 		for (const file of files) await fs.copy(path.join(cache, directory, file), path.join(target, id, file));
 		for (const voice of references) await fs.copy(path.join(cache, voice), path.join(target, id, voice));
 	}
