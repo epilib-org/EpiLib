@@ -41,7 +41,22 @@ jobs:
           node --test js-build/test/launch.test.js
           app/scripts/fetch_xulrunner -p m
           npm run build
-          test/runtests.sh -f tabPaneLifecycle tabs reader readerContextMenu noteTab noteeditor
+          npm ci --prefix reader
+          npm test --prefix reader
+          node --test js-build/test/reader-source.test.js
+          node --test test/node/kokoro-*.test.mjs
+          node --test test/node/offline-speech-*.test.mjs test/node/speech-*.test.mjs
+          node --test js-build/test/speech-runtime.test.js
+          python3 test/kokoro_native_test.py
+          python3 test/kokoro_package_test.py
+          python3 test/offline_tts_native_test.py
+          python3 test/offline_tts_isolation_test.py
+          python3 test/offline_tts_package_test.py
+          # Real local model inference, decoded audio and scroll-pause behavior
+          # run with networking disabled in the disposable Gecko test profile.
+          test/runtests.sh -f tabPaneLifecycle tabs reader readerContextMenu readerReadAloud readerReadAloudOptions readerReadAloudReopen kokoroReadAloud offlineSpeech speechEngineRegistry noteTab noteeditor
+          python3 tools/kokoro-native/check-package.py app/staging/EpiLib.app
+          python3 tools/offline-tts/check-package.py app/staging/EpiLib.app
   windows-installer-isolation:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -115,8 +130,10 @@ jobs:
         run: |
           app/scripts/fetch_xulrunner -p l
           npm run build
+          npm ci --prefix reader
+          npm test --prefix reader
           node --test js-build/test/*.test.js
-          xvfb-run -a test/runtests.sh -f -b epilibUpdates epilibBranding epilibProfileIsolation dataDirectory profile epilibSyncIsolation apiCredentials localRecognition sharedRecognitionRepository recognitionEngine recognitionProviderKeys recognitionReview publicationTitleVariant publicationHyphenation metadataMenuIcons readerContextMenu preferences_account storageLocal webdav syncLocal syncEngine syncRunner
+          xvfb-run -a test/runtests.sh -f -b epilibUpdates epilibBranding epilibProfileIsolation dataDirectory profile epilibSyncIsolation apiCredentials localRecognition sharedRecognitionRepository recognitionEngine recognitionProviderKeys recognitionReview publicationTitleVariant publicationHyphenation metadataMenuIcons readerContextMenu readerReadAloud readerReadAloudOptions readerReadAloudReopen preferences_account storageLocal webdav syncLocal syncEngine syncRunner
           xvfb-run -a test/runtests.sh -f -b -g 'standalone PDF by ISBN' recognizeDocument
           xvfb-run -a npm run test:desktop --prefix tools/postgresql-sync-server
           app/scripts/dir_build -p l -f

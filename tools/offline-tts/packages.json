@@ -1,0 +1,40 @@
+[
+  {
+    "id": "runtime",
+    "archive": "runtime",
+    "directory": "sherpa-onnx-v2.0.3-osx-universal2-shared-lib"
+  },
+  {
+    "id": "kitten",
+    "archive": "kitten",
+    "directory": "kitten-nano-en-v0_8-int8",
+    "files": [
+      "model.int8.onnx",
+      "voices.bin",
+      "tokens.txt",
+      "LICENSE",
+      "README.md"
+    ]
+  },
+  {
+    "id": "pocket",
+    "archive": "pocket",
+    "directory": "sherpa-onnx-pocket-tts-int8-2026-01-26",
+    "files": [
+      "lm_flow.int8.onnx",
+      "lm_main.int8.onnx",
+      "encoder.onnx",
+      "decoder.int8.onnx",
+      "text_conditioner.onnx",
+      "vocab.json",
+      "token_scores.json",
+      "LICENSE",
+      "README.md"
+    ],
+    "references": [
+      "alba.wav",
+      "bill.wav",
+      "caro.wav"
+    ]
+  }
+]

@@ -1678,7 +1678,10 @@ var Zotero_Tabs = new function () {
 			// for plugins and for library actions (e.g., connector saves)
 			&& !(this._isLibraryTab(tab) && (!ZoteroPane.getLibraryView(tab.id)?.loaded
 				|| ZoteroPane.libraryViews.filter(view => view.loaded).length < 2))
-			&& !(tab.audioStatus && tab.audioStatus.active && !tab.audioStatus.paused);
+			&& !(tab.audioStatus && tab.audioStatus.active && !tab.audioStatus.paused)
+			// Kokoro's model lifetime ends on explicit reader closure, not the
+			// background-tab memory sweep (including paused/changed voices).
+			&& !Zotero.Reader.getByTabID(id)?.hasLoadedReadAloudModel;
 	};
 
 	this.unload = function (id) {

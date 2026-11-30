@@ -207,6 +207,11 @@ reader-page-options = Page Options
 reader-read-aloud = Read Aloud
 reader-read-aloud-from-here = Read Aloud from Here
 reader-read-aloud-options = Options
+reader-read-aloud-voice-engine = Voice engine
+reader-read-aloud-engine-system = System voices
+reader-read-aloud-engine-kokoro = Kokoro (offline)
+reader-read-aloud-kokoro-languages = Kokoro supports English (United States) and English (United Kingdom). Select one above to use it.
+reader-read-aloud-pause-on-scroll = Pause speech when I scroll away
 reader-read-aloud-skip-back = Skip to Previous Paragraph
 reader-read-aloud-skip-back-sentence = Skip to Previous Sentence
 reader-read-aloud-skip-ahead = Skip to Next Paragraph
@@ -233,11 +238,12 @@ reader-read-aloud-quota-exceeded-message = <add-more-time>{ reader-read-aloud-ad
 }.
 reader-read-aloud-error = { general-error }
 reader-read-aloud-error-unknown = An unknown error occurred.
+reader-read-aloud-error-local-model = Unable to play the local Kokoro voice. Try again or choose a system voice. If this persists, reinstall EpiLib to restore its bundled speech files.
 reader-read-aloud-error-network = Unable to connect to the Read Aloud service. Please check your internet connection.
 reader-read-aloud-error-daily-limit-exceeded = You’ve reached your daily limit for { -app-name } Voices. You can continue reading with local voices until the limit resets at { $time }.
 reader-read-aloud-retry = Retry
 reader-read-aloud-first-run-title = Choose your preferred Read Aloud voice:
-reader-read-aloud-first-run-voice-tier-local-bullet-os-provided = Voices provided by your operating system
+reader-read-aloud-first-run-voice-tier-local-bullet-os-provided = System voices and offline Kokoro neural voices
 reader-read-aloud-first-run-voice-tier-local-bullet-offline = Available without an internet connection
 reader-read-aloud-first-run-voice-tier-local-bullet-no-account = Available without a { -app-name } account
 reader-read-aloud-first-run-voice-tier-local-bullet-free = Free to use
@@ -272,3 +278,8 @@ reader-tab-audio-play =
     .title = { reader-read-aloud-play }
 reader-tab-audio-pause =
     .title = { reader-read-aloud-pause }
+
+reader-read-aloud-engine-kitten = KittenTTS 0.8 (Offline)
+reader-read-aloud-engine-pocket = Pocket TTS (Offline)
+
+reader-read-aloud-error-offline-model = Unable to play this offline voice. Try again or choose another engine. If this persists, reinstall EpiLib to restore its bundled speech files.

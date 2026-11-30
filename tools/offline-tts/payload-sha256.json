@@ -1,0 +1,22 @@
+{
+  "NOTICES.md": "61d6b1ad811767068434b6752b9fd74a04ee5819e8d8ade536ad4717b49f8c0e",
+  "ONNX-LICENSE.txt": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+  "Sherpa-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+  "kitten/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+  "kitten/README.md": "e8751a029481521364265c7c95acf0394fa3580671f19e99c1e9ce51c74ba9d6",
+  "kitten/model.int8.onnx": "0ba1e21eda9c8bcc4a70ada7e0d27fefc9ba775aaa037547248ec71f9a3d9b7d",
+  "kitten/tokens.txt": "934a4188addc7665dd3410256bb622169242357fbb99d840d9351209b486dabb",
+  "kitten/voices.bin": "d520519c4a3519d44fcfcd943ed0b1e3c5da5cee0eea501d922fac1a93cd24dc",
+  "pocket/LICENSE": "fe7b4ce83b8381cc5b216bbb4af73c570688d1b819c73bbaed8ca401f4677cd6",
+  "pocket/README.md": "57398d41e9091ba710054999362805361a5826090711f43c2fe0861abe534678",
+  "pocket/alba.wav": "46264e83cb99115c3d210260e029117566d9c64f20266d10daa78107759ede3e",
+  "pocket/bill.wav": "be4815e4fb760ba1b78117545a260cce4a4c124c7657bc5c6127a0fef8ba661f",
+  "pocket/caro.wav": "40c692c005a0268a7a5b6ebae348077d3dca6a86eb6b12bd36e343bbcd71b5f6",
+  "pocket/decoder.int8.onnx": "12b0857402d31aead94df19d6783b4350d1f740e811f3a3202c70ad89ae11eea",
+  "pocket/encoder.onnx": "e8f2f6d301ffb96e398b138a7dc6d3038622d236044636b73d920bab85890260",
+  "pocket/lm_flow.int8.onnx": "8d627d235c44a597da908e1085ebe241cbbe358964c502c5a5063d18851a5529",
+  "pocket/lm_main.int8.onnx": "bfc0c7e7e3d72864fa3bb2ee499f62f21ddc1474b885f5f3ca570f8be73e787e",
+  "pocket/text_conditioner.onnx": "0b84e837d7bfaf2c896627b03e3f080320309f37f4fc7df7698c644f7ba5e6b1",
+  "pocket/token_scores.json": "5be2f278caf9b9800741f0fd82bff677f4943ec764c356f907213434b622d958",
+  "pocket/vocab.json": "6fb646346cf931016f70c4921aab0900ce7a304b893cb02135c74e294abfea01"
+}

@@ -341,7 +341,9 @@ class ReaderInstance {
 			readAloudVoices: this._getReadAloudVoices(),
 			readAloudEnabledVoices: await this._getReadAloudEnabledVoices(),
 			readAloudRemoteInterface: this._getReadAloudRemoteInterface(this._iframeWindow),
+			readAloudNativeInterface: this._getReadAloudNativeInterface(this._iframeWindow),
 			readAloudHighlightGranularity: Zotero.Prefs.get('reader.readAloud.highlightGranularity'),
+			readAloudPauseOnScroll: Zotero.Prefs.get('reader.readAloud.pauseOnScroll'),
 			getSDTPack: this._createGetSDTPack(this._iframeWindow),
 			loggedIn: Zotero.Sync.Runner.enabled,
 			onOpenContextMenu: () => {
@@ -715,6 +717,10 @@ class ReaderInstance {
 				Zotero.Prefs.set('reader.darkTheme', themeName || false);
 			},
 			onSetReadAloudVoice: this._setReadAloudVoice.bind(this),
+			// Store only the boolean policy in the desktop profile. The preference
+			// observer below distributes it to all open readers without changing
+			// playback, and newly created readers receive it in their init options.
+			onSetReadAloudPauseOnScroll: enabled => Zotero.Prefs.set('reader.readAloud.pauseOnScroll', enabled),
 			onSetReadAloudEnabledVoices: this._setReadAloudEnabledVoices.bind(this),
 			onSetReadAloudStatus: this._setReadAloudStatus.bind(this),
 			onPurchaseReadAloudCredits: () => {
@@ -758,6 +764,7 @@ class ReaderInstance {
 			Zotero.Prefs.registerObserver('reader.popupPositions', this._handlePopupPositionsPrefChange),
 			Zotero.Prefs.registerObserver('reader.readAloudVoices', this._handleReadAloudVoicesPrefChange),
 			Zotero.Prefs.registerObserver('reader.readAloud.highlightGranularity', this._handleReadAloudHighlightGranularityChange),
+			Zotero.Prefs.registerObserver('reader.readAloud.pauseOnScroll', this._handleReadAloudPauseOnScrollChange),
 		];
 
 		return true;
@@ -836,6 +843,10 @@ class ReaderInstance {
 			return;
 		}
 		this._isUninitialized = true;
+		this._offlineSpeechHost?.close();
+		this._offlineSpeechHost = null;
+		this._kokoroNativeHost?.close();
+		this._kokoroNativeHost = null;
 		Zotero.UndoHistory.unregisterProvider(this._instanceID);
 		if (this._customEventHandler && this._iframeWindow) {
 			try {
@@ -858,6 +869,11 @@ class ReaderInstance {
 		if (this._blockingObserver && this._iframe) {
 			this._blockingObserver.unregister(this._iframe);
 		}
+	}
+
+	/** A loaded model remains resident even when a background reader is paused. */
+	get hasLoadedReadAloudModel() {
+		return Boolean(this._offlineSpeechHost?.hasModel || this._kokoroNativeHost?.worker || this._internalReader?.hasLoadedReadAloudModel);
 	}
 
 	get itemID() {
@@ -1425,6 +1441,12 @@ class ReaderInstance {
 		);
 	};
 
+	/** Mirror profile-wide scroll policy into an already open reader. The public
+	 * setter does not persist again, preventing observer loops between windows. */
+	_handleReadAloudPauseOnScrollChange = () => {
+		this._internalReader.setReadAloudPauseOnScroll(Zotero.Prefs.get('reader.readAloud.pauseOnScroll'));
+	};
+
 	_handleReadAloudEnabledVoicesChange = async (voices) => {
 		if (!voices) {
 			voices = await this._getReadAloudEnabledVoices();
@@ -1945,6 +1967,46 @@ class ReaderInstance {
 		// Do nothing in the base class -- instance types override this
 	}
 
+	/**
+	 * Expose validated tensor/text speech operations on supported macOS builds. Paths
+	 * come from the running bundle, never a user profile or content request. Each
+	 * reader retains its host until uninit(), independently of playback controls.
+	 */
+	_getReadAloudNativeInterface(targetWindow) {
+		if (!Zotero.isMac) return null;
+		const executable = Services.dirsvc.get('XREExeF', Ci.nsIFile);
+		const directory = PathUtils.join(executable.parent.parent.path, 'Resources', 'app', 'kokoro-native');
+		const { KokoroNativeHost } = ChromeUtils.importESModule('resource://zotero/kokoro/host.mjs');
+		this._kokoroNativeHost ||= new KokoroNativeHost({
+			workerFactory: () => new ChromeWorker('resource://zotero/kokoro/native-worker.js'),
+			configuration: {
+				libraryPath: PathUtils.join(directory, 'libepilib-kokoro.dylib'),
+				modelPath: PathUtils.join(directory, 'model.onnx'),
+				appleSilicon: Services.appinfo.XPCOMABI.startsWith('aarch64'),
+				// navigator is supported across Gecko versions; sysinfo's optional
+				// CPU-count property can throw and prevent the reader from opening.
+				threads: Math.max(2, Math.min(8, targetWindow.navigator.hardwareConcurrency || 2))
+			}
+		});
+		// Additional engines share a separate narrow host with fixed bundle paths.
+		const { OfflineSpeechHost } = ChromeUtils.importESModule('resource://zotero/offline-tts/host.mjs');
+		const speechRoot = PathUtils.join(executable.parent.parent.path, 'Resources', 'app', 'offline-tts-native');
+		this._offlineSpeechHost ||= new OfflineSpeechHost({
+			workerFactory: () => new ChromeWorker('resource://zotero/offline-tts/native-worker.js'),
+			configuration: { root: speechRoot, libraryPath: PathUtils.join(speechRoot, 'libepilib-offline-tts.dylib'),
+				threads: Math.max(2, Math.min(8, targetWindow.navigator.hardwareConcurrency || 2)) }
+		});
+		return input => new targetWindow.Promise((resolve, reject) => {
+			// Clone into the host realm so validation cannot invoke content getters
+			// during native work, and clone audio back into the reader's realm.
+			const request = Cu.cloneInto(input, globalThis);
+			(request.engine ? this._offlineSpeechHost : this._kokoroNativeHost).request(request).then(
+				result => resolve(Cu.cloneInto(result, targetWindow)),
+				error => reject(new targetWindow.Error(error.message))
+			);
+		});
+	}
+
 	_getReadAloudRemoteInterface(targetWindow) {
 		if (!this._window) return null;
 		// Wrap return values in child window Promises to avoid permissions errors
@@ -2104,6 +2166,7 @@ class ReaderInstance {
 				readAloudEnabledVoices: await this._getReadAloudEnabledVoices(),
 				ftl,
 				getReadAloudRemoteInterface: win => this._getReadAloudRemoteInterface(win),
+				getReadAloudNativeInterface: win => this._getReadAloudNativeInterface(win),
 			},
 			dataOut: null,
 			openVoicesDialog: ({ tier }) => {
@@ -2134,6 +2197,7 @@ class ReaderInstance {
 				readAloudEnabledVoices: await this._getReadAloudEnabledVoices(),
 				ftl,
 				getReadAloudRemoteInterface: win => this._getReadAloudRemoteInterface(win),
+				getReadAloudNativeInterface: win => this._getReadAloudNativeInterface(win),
 			},
 			dataOut: null,
 		};

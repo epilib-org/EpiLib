@@ -14,7 +14,7 @@ var Zotero_Read_Aloud_Voices = new function () {
 	};
 
 	this._createReadAloudVoices = function () {
-		let { lang, tier, readAloudEnabledVoices, ftl, getReadAloudRemoteInterface } = io.dataIn;
+		let { lang, tier, readAloudEnabledVoices, ftl, getReadAloudRemoteInterface, getReadAloudNativeInterface } = io.dataIn;
 
 		let browserWindow = this._iframe.contentWindow;
 		browserWindow.wrappedJSObject.createReadAloudVoices(Cu.cloneInto({
@@ -23,6 +23,7 @@ var Zotero_Read_Aloud_Voices = new function () {
 			readAloudEnabledVoices,
 			ftl,
 			remoteInterface: getReadAloudRemoteInterface(browserWindow),
+			nativeInterface: getReadAloudNativeInterface?.(browserWindow),
 			onOpenLink: (url) => {
 				let win = Services.wm.getMostRecentWindow('navigator:browser');
 				if (win) {
