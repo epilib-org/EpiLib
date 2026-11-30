@@ -269,6 +269,9 @@ pref("extensions.zotero.reader.autoDisableTool.image", true);
 pref("extensions.zotero.reader.lastSidebarTab", "annotations");
 pref("extensions.zotero.reader.popupPositions", "{}");
 pref("extensions.zotero.reader.readAloud.highlightGranularity", "sentence");
+// Manual scrolling always suspends following; this controls whether it also
+// pauses speech when the spoken text leaves the viewport. Shared by all readers.
+pref("extensions.zotero.reader.readAloud.pauseOnScroll", true);
 
 // Set color scheme to auto by default
 pref("browser.theme.toolbar-theme", 2);

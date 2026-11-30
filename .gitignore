@@ -4,3 +4,6 @@ build/
 .signatures.json
 tmp
 app/win/codesign
+
+# Downloaded, hash-verified offline speech runtimes and models
+.offline-tts-assets/

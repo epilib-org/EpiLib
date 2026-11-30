@@ -225,6 +225,12 @@ while IFS=$'\t' read -r status path; do
 			zip_files+=("$path")
 			ftl_files+=("$path")
 			;;
+		resource/offline-tts-native/*)
+			fall_back "Offline speech assets require an unpacked rebuild"
+			;;
+		resource/kokoro-native/*)
+			fall_back "Native inference assets require an unpacked rebuild"
+			;;
 		chrome/*|components/*|resource/*)
 			zip_files+=("$path")
 			;;

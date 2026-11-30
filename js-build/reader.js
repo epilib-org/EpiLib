@@ -6,18 +6,23 @@ const util = require('util');
 const exec = util.promisify(require('child_process').exec);
 const { getSignatures, writeSignatures, onSuccess, onError } = require('./utils');
 const { buildsURL } = require('./config');
+const { getReaderSourceState } = require('./reader-source');
 
 async function getReader(signatures) {
 	const t1 = Date.now();
 
 	const modulePath = path.join(__dirname, '..', 'reader');
 	
-	const { stdout } = await exec('git rev-parse HEAD', { cwd: modulePath });
-	const hash = stdout.trim();
+	const { hash, sourceHash, local } = await getReaderSourceState(modulePath);
 	
-	if (!('reader' in signatures) || signatures['reader'].hash !== hash) {
+	if (!('reader' in signatures) || signatures['reader'].hash !== hash
+		|| (signatures.reader.sourceHash || signatures.reader.hash) !== sourceHash
+		|| !await fs.pathExists(path.join(__dirname, '..', 'build', 'resource', 'reader', 'reader.js'))) {
 		const targetDir = path.join(__dirname, '..', 'build', 'resource', 'reader');
 		try {
+			// An upstream archive cannot contain uncommitted EpiLib changes. Skip
+			// the archive lookup and deliberately enter the local compilation path.
+			if (local) throw Object.assign(new Error('Compile local reader source'), { localSource: true });
 			const filename = hash + '.zip';
 			const tmpDir = path.join(__dirname, '..', 'tmp', 'builds', 'reader');
 			const url = buildsURL + 'reader/' + filename;
@@ -40,7 +45,7 @@ async function getReader(signatures) {
 			await fs.remove(path.join(targetDir, 'zotero'));
 		}
 		catch (e) {
-			if (!e.message?.includes('The requested URL returned error: 403')) {
+			if (!e.localSource && !e.message?.includes('The requested URL returned error: 403')) {
 				console.error(e);
 			}
 			await exec('npm ci', { cwd: modulePath });
@@ -52,9 +57,11 @@ async function getReader(signatures) {
 			}
 			await fs.copy(path.join(modulePath, 'build', 'zotero'), targetDir);
 		}
-		signatures['reader'] = { hash };
+		signatures['reader'] = { hash, sourceHash };
 	}
 	
+	await require('./kokoro-native')();
+	await require('./offline-tts')();
 	await require('./branding')(path.join(__dirname, '..', 'build', 'resource', 'reader'));
 	const t2 = Date.now();
 

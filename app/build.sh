@@ -674,6 +674,14 @@ echo "manifest	integration/libreoffice/chrome.manifest" >> chrome.manifest
 # Delete files that shouldn't be distributed
 find chrome -name .DS_Store -exec rm -f {} \;
 
+# Native inference assets must remain unpacked for the OS dynamic loader.
+if [ -d resource/offline-tts-native ]; then
+	mv resource/offline-tts-native "$app_dir/offline-tts-native"
+fi
+if [ -d resource/kokoro-native ]; then
+	mv resource/kokoro-native "$app_dir/kokoro-native"
+fi
+
 # Zip browser and Zotero files into omni.ja
 if [ $quick_build -eq 1 ]; then
 	# If quick build, don't compress or optimize
